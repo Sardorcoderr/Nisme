@@ -11,8 +11,8 @@ G'oya (o'zgarmagan):
 Bu versiyada tuzatilganlar:
     - pydub va ffprobe KERAK EMAS (Windows'dagi WinError 2 va Python 3.13+/3.14'dagi
       `audioop` muammosi shundan). Hammasi ffmpeg + numpy bilan.
-    - Tezlashtirish endi 4x emas, ~1.45x bilan cheklangan (4x nutq tushunarsiz bo'ladi);
-      ortiqcha qismi keyingi segmentgacha bo'lgan bo'sh joyga "to'kiladi".
+    - Tezlashtirishdan oldin keyingi segmentgacha bo'lgan bo'sh joy ishlatiladi;
+      zarur bo'lsa tezlik HARD_MAX_SPEEDUP bilan cheklanadi.
     - Sekinlashtirish ham cheklangan (>=0.9x); qisqa bo'lak o'rniga jimlik qoldiriladi.
     - TTS boshi/oxiridagi jimlik kesiladi (sinxron aniqroq bo'ladi).
     - TTS parallel (TTS_CONCURRENCY, default 3) yaratiladi — video tezroq tayyor bo'ladi.
@@ -30,7 +30,6 @@ import numpy as np
 from ffmpeg_utils import media_duration, run_ffmpeg
 
 SAMPLE_RATE = 24000          # ichki ishchi chastota (VoiceLab ham 24 kHz beradi)
-MAX_SPEEDUP = 1.45           # qulay tezlashtirish chegarasi
 HARD_MAX_SPEEDUP = 1.9       # faqat boshqa iloj bo'lmaganda (keyingi segment yaqin)
 MIN_SLOWDOWN = 0.9           # bundan sekin qilinmaydi (tabiiy eshitilmaydi)
 SILENCE_THRESHOLD = 0.012    # trim uchun amplituda chegarasi (0..1)
@@ -99,11 +98,10 @@ def _choose_tempo(natural_dur: float, window: float, max_len: float) -> float:
 
     if needed <= 1.0:
         return max(needed, MIN_SLOWDOWN)
-    if needed <= MAX_SPEEDUP:
-        return needed
-    if natural_dur / MAX_SPEEDUP <= max_len:
-        return MAX_SPEEDUP
-    return min(natural_dur / max_len, HARD_MAX_SPEEDUP)
+    # Use available silence before speeding up speech unnecessarily.
+    # Keep at least natural speed when the original segment is too short.
+    available = max(window, max_len)
+    return min(max(1.0, natural_dur / available), HARD_MAX_SPEEDUP)
 
 
 def build_synced_dub(
