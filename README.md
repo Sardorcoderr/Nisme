@@ -1,5 +1,7 @@
 # Nisme AI — Full-Stack Video Translation
 
+[English quick start, API and deployment](README.en.md)
+
 ## Overview
 
 Nisme AI is an open-source pipeline for AI video dubbing and translation, built to make YouTube/TikTok content accessible in under-served languages, starting with Uzbek.
